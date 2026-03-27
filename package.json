@@ -14,10 +14,16 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "briefs": "node scripts/content-brief-generator.mjs",
+    "briefs:awareness": "node scripts/content-brief-generator.mjs --funnel=awareness --count=5",
+    "briefs:ads": "node scripts/content-brief-generator.mjs --type=ad_video_ugc --count=3",
+    "briefs:bootcamp": "node scripts/content-brief-generator.mjs --product=ai-web-app-bootcamp --count=5",
+    "briefs:dry": "node scripts/content-brief-generator.mjs --dry-run --count=3"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.0",
+    "@supabase/supabase-js": "^2.45.0",
     "zod": "^3.23.8"
   },
   "devDependencies": {
