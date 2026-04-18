@@ -36,6 +36,8 @@ import {
   WhopRateLimitError,
   WhopNetworkError,
 } from "./errors.js";
+import { getHealthStatus } from "./health.js";
+import { createServer } from "http";
 
 // Tool imports
 import {
@@ -54,6 +56,19 @@ import {
 } from "./tools/products.js";
 
 import {
+  ListProductVariantsSchema, GetProductVariantSchema, CreateProductVariantSchema,
+  UpdateProductVariantSchema, DeleteProductVariantSchema,
+  GetProductPriceSchema, UpdateProductPriceSchema, ApplyProductDiscountSchema,
+  ManagePricingTiersSchema,
+  GetProductInventorySchema, UpdateProductInventorySchema, SetLowStockWarningSchema,
+  HandleOutOfStockSchema,
+  listProductVariants, getProductVariant, createProductVariant, updateProductVariant,
+  deleteProductVariant,
+  getProductPrice, updateProductPrice, applyProductDiscount, managePricingTiers,
+  getProductInventory, updateProductInventory, setLowStockWarning, handleOutOfStock,
+} from "./tools/product-management.js";
+
+import {
   ListPlansSchema, GetPlanSchema, CreatePlanSchema,
   UpdatePlanSchema, DeletePlanSchema,
   listPlans, getPlan, createPlan, updatePlan, deletePlan,
@@ -64,6 +79,12 @@ import {
   RetryPaymentSchema, VoidPaymentSchema,
   listPayments, getPayment, refundPayment, retryPayment, voidPayment,
 } from "./tools/payments.js";
+
+import {
+  ListOrdersSchema, GetOrderSchema, CreateOrderSchema, UpdateOrderStatusSchema,
+  UpdateOrderFulfillmentSchema,
+  listOrders, getOrder, createOrder, updateOrderStatus, updateOrderFulfillment,
+} from "./tools/orders.js";
 
 import {
   ListUsersSchema, GetUserSchema, CheckAccessSchema,
@@ -267,6 +288,90 @@ const tools: ToolDef[] = [
     handler: (c, i) => deleteProduct(c, i as z.infer<typeof DeleteProductSchema>),
   },
 
+  // ── Product Variants ──────────────────────────────────────────────────
+  {
+    name: "whop_list_product_variants",
+    description: "List all variants for a product (e.g., colors, sizes).",
+    schema: ListProductVariantsSchema,
+    handler: (c, i) => listProductVariants(c, i as z.infer<typeof ListProductVariantsSchema>),
+  },
+  {
+    name: "whop_get_product_variant",
+    description: "Get details for a specific product variant.",
+    schema: GetProductVariantSchema,
+    handler: (c, i) => getProductVariant(c, i as z.infer<typeof GetProductVariantSchema>),
+  },
+  {
+    name: "whop_create_product_variant",
+    description: "Create a new variant for a product (e.g., 'Blue - Small').",
+    schema: CreateProductVariantSchema,
+    handler: (c, i) => createProductVariant(c, i as z.infer<typeof CreateProductVariantSchema>),
+  },
+  {
+    name: "whop_update_product_variant",
+    description: "Update a product variant's name, value, or SKU.",
+    schema: UpdateProductVariantSchema,
+    handler: (c, i) => updateProductVariant(c, i as z.infer<typeof UpdateProductVariantSchema>),
+  },
+  {
+    name: "whop_delete_product_variant",
+    description: "Delete a product variant.",
+    schema: DeleteProductVariantSchema,
+    handler: (c, i) => deleteProductVariant(c, i as z.infer<typeof DeleteProductVariantSchema>),
+  },
+
+  // ── Product Pricing ──────────────────────────────────────────────────
+  {
+    name: "whop_get_product_price",
+    description: "Get current pricing for a product.",
+    schema: GetProductPriceSchema,
+    handler: (c, i) => getProductPrice(c, i as z.infer<typeof GetProductPriceSchema>),
+  },
+  {
+    name: "whop_update_product_price",
+    description: "Update a product's price (in cents). Can set original_price to show discount.",
+    schema: UpdateProductPriceSchema,
+    handler: (c, i) => updateProductPrice(c, i as z.infer<typeof UpdateProductPriceSchema>),
+  },
+  {
+    name: "whop_apply_product_discount",
+    description: "Apply a percentage or fixed discount to a product, with optional expiry.",
+    schema: ApplyProductDiscountSchema,
+    handler: (c, i) => applyProductDiscount(c, i as z.infer<typeof ApplyProductDiscountSchema>),
+  },
+  {
+    name: "whop_manage_pricing_tiers",
+    description: "Create quantity-based pricing tiers (e.g., bulk discounts).",
+    schema: ManagePricingTiersSchema,
+    handler: (c, i) => managePricingTiers(c, i as z.infer<typeof ManagePricingTiersSchema>),
+  },
+
+  // ── Product Inventory ────────────────────────────────────────────────
+  {
+    name: "whop_get_product_inventory",
+    description: "Get inventory level for a product (or specific variant).",
+    schema: GetProductInventorySchema,
+    handler: (c, i) => getProductInventory(c, i as z.infer<typeof GetProductInventorySchema>),
+  },
+  {
+    name: "whop_update_product_inventory",
+    description: "Update inventory quantity for a product or variant.",
+    schema: UpdateProductInventorySchema,
+    handler: (c, i) => updateProductInventory(c, i as z.infer<typeof UpdateProductInventorySchema>),
+  },
+  {
+    name: "whop_set_low_stock_warning",
+    description: "Set a threshold below which the product is considered low stock.",
+    schema: SetLowStockWarningSchema,
+    handler: (c, i) => setLowStockWarning(c, i as z.infer<typeof SetLowStockWarningSchema>),
+  },
+  {
+    name: "whop_handle_out_of_stock",
+    description: "Define what happens when product is out of stock: hide, enable waitlist, or notify.",
+    schema: HandleOutOfStockSchema,
+    handler: (c, i) => handleOutOfStock(c, i as z.infer<typeof HandleOutOfStockSchema>),
+  },
+
   // ── Plans ────────────────────────────────────────────────────────────
   {
     name: "whop_list_plans",
@@ -330,6 +435,38 @@ const tools: ToolDef[] = [
     description: "Void an uncaptured payment.",
     schema: VoidPaymentSchema,
     handler: (c, i) => voidPayment(c, i as z.infer<typeof VoidPaymentSchema>),
+  },
+
+  // ── Orders ────────────────────────────────────────────────────────────
+  {
+    name: "whop_list_orders",
+    description: "List orders with optional filters by status, customer, and sorting.",
+    schema: ListOrdersSchema,
+    handler: (c, i) => listOrders(c, i as z.infer<typeof ListOrdersSchema>),
+  },
+  {
+    name: "whop_get_order",
+    description: "Get a specific order by ID.",
+    schema: GetOrderSchema,
+    handler: (c, i) => getOrder(c, i as z.infer<typeof GetOrderSchema>),
+  },
+  {
+    name: "whop_create_order",
+    description: "Create a new order for a customer with items.",
+    schema: CreateOrderSchema,
+    handler: (c, i) => createOrder(c, i as z.infer<typeof CreateOrderSchema>),
+  },
+  {
+    name: "whop_update_order_status",
+    description: "Update order status (pending, processing, shipped, delivered, cancelled, refunded).",
+    schema: UpdateOrderStatusSchema,
+    handler: (c, i) => updateOrderStatus(c, i as z.infer<typeof UpdateOrderStatusSchema>),
+  },
+  {
+    name: "whop_update_order_fulfillment",
+    description: "Update order fulfillment with tracking info and estimated delivery.",
+    schema: UpdateOrderFulfillmentSchema,
+    handler: (c, i) => updateOrderFulfillment(c, i as z.infer<typeof UpdateOrderFulfillmentSchema>),
   },
 
   // ── Users ────────────────────────────────────────────────────────────
@@ -1100,6 +1237,34 @@ async function main() {
         isError: true,
       };
     }
+  });
+
+  // Set up HTTP server for health checks
+  const serverStartTime = Date.now();
+  const httpPort = process.env.HTTP_PORT ? parseInt(process.env.HTTP_PORT) : 3000;
+
+  const httpServer = createServer(async (req, res) => {
+    if (req.url === "/api/health" && req.method === "GET") {
+      try {
+        const health = await getHealthStatus(client, serverStartTime);
+        const statusCode = health.status === "healthy" ? 200 : health.status === "degraded" ? 503 : 503;
+        res.writeHead(statusCode, { "Content-Type": "application/json" });
+        res.end(JSON.stringify(health));
+      } catch (err) {
+        res.writeHead(500, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({
+          status: "unhealthy",
+          error: err instanceof Error ? err.message : "Unknown error"
+        }));
+      }
+    } else {
+      res.writeHead(404, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Not found" }));
+    }
+  });
+
+  httpServer.listen(httpPort, () => {
+    process.stderr.write(`HTTP health server listening on port ${httpPort}\n`);
   });
 
   const transport = new StdioServerTransport();

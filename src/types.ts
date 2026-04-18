@@ -458,3 +458,33 @@ export interface WhopDisputeAlert extends WhopTimestamps {
   amount: number;
   currency: string;
 }
+
+// ─── Order ────────────────────────────────────────────────────────────────
+
+export type WhopOrderStatus = "pending" | "processing" | "shipped" | "delivered" | "cancelled" | "refunded";
+
+export interface WhopOrderItem {
+  id: string;
+  product_id: string;
+  name: string;
+  quantity: number;
+  price: WhopMoney;
+  total: WhopMoney;
+}
+
+export interface WhopOrder extends WhopTimestamps {
+  id: string;
+  customer_id: string;
+  customer_email?: string;
+  customer_name?: string;
+  items: WhopOrderItem[];
+  status: WhopOrderStatus;
+  subtotal: WhopMoney;
+  tax?: WhopMoney;
+  shipping?: WhopMoney;
+  total: WhopMoney;
+  tracking_number?: string;
+  shipped_at?: number;
+  delivered_at?: number;
+  notes?: string;
+}

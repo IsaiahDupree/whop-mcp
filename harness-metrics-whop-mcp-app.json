@@ -1,0 +1,14 @@
+{
+  "totalSessions": 1,
+  "successfulSessions": 1,
+  "failedSessions": 0,
+  "totalTokens": 178913,
+  "totalCostUsd": 0,
+  "rateLimitHits": 0,
+  "authErrors": 0,
+  "consecutiveErrors": 0,
+  "lastSessionTime": "2026-04-18T17:10:12.730Z",
+  "featuresCompletedThisRun": 0,
+  "startingFeatures": 0,
+  "avgSessionDuration": 0
+}
