@@ -1,16 +1,14 @@
 {
   "projectId": "whop-mcp-app",
   "projectRoot": "/Users/isaiahdupree/Documents/Software/whop",
-  "lastUpdated": "2026-04-18T17:10:22.736Z",
+  "lastUpdated": "2026-04-18T17:16:35.792Z",
   "sessionType": "CODING",
-  "status": "running",
+  "status": "completed",
   "stats": {
     "total": 55,
-    "passing": 41,
-    "pending": 14,
-    "percentComplete": "74.5"
+    "passing": 55,
+    "pending": 0,
+    "percentComplete": "100.0"
   },
-  "pid": 46006,
-  "currentSession": 2,
-  "model": "claude-haiku-4-5-20251001"
+  "pid": 46006
 }
