@@ -37,9 +37,31 @@ export type RequestOptions = {
   body?: unknown;
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   retryCount?: number;
+  /** Override the API surface for this one request (see WHOP_V1_BASE_URL). */
+  baseUrl?: string;
 };
 
 export const WHOP_BASE_URL = "https://api.whop.com/api/v2";
+
+/**
+ * Whop's current API. v1 and v2 are NOT two versions of one API - they are
+ * different surfaces with different shapes, and both are live:
+ *
+ *   v2  plans, memberships, payments, promo codes, experiences, reviews
+ *       (all verified 200 with a company API key on 2026-08-23)
+ *   v1  products / access passes, companies, courses - the resources v2
+ *       answers with a blanket 401 "does not have permission to access this
+ *       route" even when the key HAS the permission.
+ *
+ * That blanket 401 is why product creation looked like a scope problem for a
+ * whole afternoon. It was not: the same key creates products on v1 first try.
+ * v1 also returns useful errors that name the missing scope
+ * ("Actor is missing all required permissions: company:basic:read"), so
+ * prefer it when adding new resources.
+ *
+ * Docs: https://docs.whop.com/api-reference/products/create-product
+ */
+export const WHOP_V1_BASE_URL = "https://api.whop.com/api/v1";
 
 export class WhopClient {
   private readonly apiKey: string;
@@ -63,9 +85,10 @@ export class WhopClient {
 
   private buildUrl(
     path: string,
-    params?: Record<string, string | number | boolean | undefined | null>
+    params?: Record<string, string | number | boolean | undefined | null>,
+    baseUrl?: string
   ): string {
-    const url = new URL(`${this.baseUrl}${path}`);
+    const url = new URL(`${baseUrl ?? this.baseUrl}${path}`);
     if (params) {
       for (const [key, value] of Object.entries(params)) {
         if (value !== undefined && value !== null) {
@@ -87,7 +110,7 @@ export class WhopClient {
       retryCount = 0,
     } = options;
 
-    const url = this.buildUrl(path, params);
+    const url = this.buildUrl(path, params, options.baseUrl);
     const headers: Record<string, string> = {
       Authorization: `Bearer ${this.apiKey}`,
       "Content-Type": "application/json",
@@ -177,6 +200,35 @@ export class WhopClient {
 
   async delete<T>(path: string): Promise<T> {
     return this.request<T>(path, { method: "DELETE" });
+  }
+
+  // --- v1 surface -------------------------------------------------------
+  // Same key, same auth header, different base. Used by the resources v2
+  // refuses (products/access passes, companies, courses). Kept as explicit
+  // methods rather than a global base swap so the verified-working v2 tools
+  // are not silently repointed at an API with different response shapes.
+
+  private async requestV1<T>(path: string, options: RequestOptions): Promise<T> {
+    return this.request<T>(path, { ...options, baseUrl: WHOP_V1_BASE_URL });
+  }
+
+  async getV1<T>(
+    path: string,
+    params?: Record<string, string | number | boolean | undefined | null>
+  ): Promise<T> {
+    return this.requestV1<T>(path, { method: "GET", params });
+  }
+
+  async postV1<T>(path: string, body?: unknown): Promise<T> {
+    return this.requestV1<T>(path, { method: "POST", body });
+  }
+
+  async patchV1<T>(path: string, body?: unknown): Promise<T> {
+    return this.requestV1<T>(path, { method: "PATCH", body });
+  }
+
+  async deleteV1<T>(path: string): Promise<T> {
+    return this.requestV1<T>(path, { method: "DELETE" });
   }
 
   /**

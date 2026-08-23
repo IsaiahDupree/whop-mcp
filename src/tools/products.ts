@@ -17,7 +17,15 @@ export const GetProductSchema = z.object({
 });
 
 export const CreateProductSchema = z.object({
-  name: z.string().min(1).describe("Product name"),
+  company_id: z
+    .string()
+    .describe("Company ID (biz_...) to create the product for. Required by v1."),
+  title: z
+    .string()
+    .min(1)
+    .max(80)
+    .describe("Display name of the product. Max 80 characters."),
+  name: z.string().min(1).optional().describe("Deprecated alias for title"),
   headline: z.string().optional().describe("Short headline"),
   description: z.string().optional().describe("Full product description"),
   visibility: z
@@ -53,14 +61,21 @@ export async function getProduct(
   client: WhopClient,
   input: z.infer<typeof GetProductSchema>
 ) {
-  return client.get<WhopProduct>(`/products/${input.id}`);
+  return client.getV1<WhopProduct>(`/products/${input.id}`);
 }
 
 export async function createProduct(
   client: WhopClient,
   input: z.infer<typeof CreateProductSchema>
 ) {
-  return client.post<WhopProduct>("/products", input);
+  // v1, not v2. v2 /products answers POST with a blanket 401 even when the
+  // key holds access_pass:create; v1 creates the product first try.
+  // Verified 2026-08-23: created prod_l75CN6090upPd with this exact shape.
+  const { name, title, ...rest } = input;
+  return client.postV1<WhopProduct>("/products", {
+    ...rest,
+    title: title ?? name,
+  });
 }
 
 export async function updateProduct(

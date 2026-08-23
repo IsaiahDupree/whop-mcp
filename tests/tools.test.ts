@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
 import { setupServer } from "msw/node";
 import { http, HttpResponse } from "msw";
-import { WhopClient, WHOP_BASE_URL } from "../src/client.js";
+import { WhopClient, WHOP_BASE_URL, WHOP_V1_BASE_URL } from "../src/client.js";
 import {
   listMemberships, getMembership, cancelMembership,
   pauseMembership, resumeMembership, addFreeDays, uncancelMembership,
@@ -152,9 +152,9 @@ describe("Product tools", () => {
     expect(res.data).toHaveLength(1);
   });
 
-  it("getProduct calls correct path", async () => {
+  it("getProduct calls correct path (v1 surface)", async () => {
     server.use(
-      http.get(`${WHOP_BASE_URL}/products/prod_1`, () =>
+      http.get(`${WHOP_V1_BASE_URL}/products/prod_1`, () =>
         HttpResponse.json(productFixture())
       )
     );
@@ -162,16 +162,42 @@ describe("Product tools", () => {
     expect(res.id).toBe("prod_1");
   });
 
-  it("createProduct sends name and visibility", async () => {
+  it("createProduct posts company_id + title to v1", async () => {
+    // v2 POST /products answers 401 even with access_pass:create; v1 works.
+    // Verified live 2026-08-23 (created prod_l75CN6090upPd).
     let body: unknown;
+    let hitV2 = false;
     server.use(
-      http.post(`${WHOP_BASE_URL}/products`, async ({ request }) => {
+      http.post(`${WHOP_BASE_URL}/products`, () => {
+        hitV2 = true;
+        return HttpResponse.json({}, { status: 401 });
+      }),
+      http.post(`${WHOP_V1_BASE_URL}/products`, async ({ request }) => {
         body = await request.json();
         return HttpResponse.json(productFixture({ name: "New Product" }));
       })
     );
-    await createProduct(client, { name: "New Product", visibility: "hidden" });
-    expect((body as { name: string }).name).toBe("New Product");
+    await createProduct(client, {
+      company_id: "biz_TEST",
+      title: "New Product",
+      visibility: "hidden",
+    });
+    const sent = body as { company_id: string; title: string };
+    expect(sent.company_id).toBe("biz_TEST");
+    expect(sent.title).toBe("New Product");
+    expect(hitV2).toBe(false);
+  });
+
+  it("createProduct accepts the legacy name alias as title", async () => {
+    let body: unknown;
+    server.use(
+      http.post(`${WHOP_V1_BASE_URL}/products`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(productFixture({ name: "Legacy" }));
+      })
+    );
+    await createProduct(client, { company_id: "biz_TEST", name: "Legacy" });
+    expect((body as { title: string }).title).toBe("Legacy");
   });
 
   it("updateProduct sends only changed fields", async () => {
